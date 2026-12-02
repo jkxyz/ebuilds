@@ -33,7 +33,7 @@ The official 1Password desktop password manager for Linux.
 
 The official 1Password command-line client for Linux.
 
-**Versions:** `2.42.0` (`~amd64`, `~arm64`)
+**Versions:** `2.43.0` (`~amd64`, `~arm64`)
 
 **USE flags:** none
 
