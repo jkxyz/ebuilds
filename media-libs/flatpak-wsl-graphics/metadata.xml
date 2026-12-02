@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<longdescription>
+		Mesa's D3D12 OpenGL driver packaged as an externally installed
+		Flatpak graphics extension for WSL on amd64.
+	</longdescription>
+</pkgmetadata>
