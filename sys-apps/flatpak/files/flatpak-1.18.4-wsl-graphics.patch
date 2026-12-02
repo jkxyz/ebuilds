@@ -1,0 +1,159 @@
+--- a/common/flatpak-run.c
++++ b/common/flatpak-run.c
+@@ -123,10 +123,62 @@
+   flatpak_bwrap_set_env (bwrap, "LD_LIBRARY_PATH", ld_library_path->str, TRUE);
+ }
+ 
++/* The Windows user-mode driver is opened at a kernel-supplied path beneath
++ * /usr/lib/wsl/drivers. Make room in a read-only runtime for that path.
++ * A portal child may supply its own /usr: retain fds for its entries and
++ * reproduce symlinks literally, never resolve a child-controlled host path. */
++static gboolean
++add_wsl_graphics_mounts (FlatpakBwrap *bwrap, int usr_fd,
++                         GCancellable *cancellable, GError **error)
++{
++  g_auto(GLnxDirFdIterator) iter = { 0 };
++  if (!glnx_dirfd_iterator_init_at (usr_fd, "lib", FALSE, &iter, error))
++    return FALSE;
++
++  flatpak_bwrap_add_args (bwrap, "--tmpfs", "/usr/lib", NULL);
++  for (;;)
++    {
++      struct dirent *dent;
++      struct stat st;
++      glnx_autofd int fd = -1;
++      g_autofree char *dest = NULL;
++      if (!glnx_dirfd_iterator_next_dent (&iter, &dent, cancellable, error))
++        return FALSE;
++      if (dent == NULL)
++        break;
++      if (g_str_equal (dent->d_name, "wsl"))
++        continue;
++      dest = g_build_filename ("/usr/lib", dent->d_name, NULL);
++      fd = openat (iter.fd, dent->d_name, O_PATH | O_NOFOLLOW | O_CLOEXEC);
++      if (fd < 0)
++        return glnx_throw_errno_prefix (error, "Opening runtime entry %s", dest);
++      if (!glnx_fstat (fd, &st, error))
++        return FALSE;
++      if (S_ISLNK (st.st_mode))
++        {
++          g_autofree char *link = glnx_readlinkat_malloc (fd, "", cancellable, error);
++          if (link == NULL)
++            return FALSE;
++          flatpak_bwrap_add_args (bwrap, "--symlink", link, dest, NULL);
++        }
++      else
++        flatpak_bwrap_add_args_data_fd (bwrap, "--ro-bind-fd", g_steal_fd (&fd), dest);
++    }
++
++  flatpak_bwrap_add_args (bwrap,
++                          "--ro-bind", "/usr/lib/wsl/drivers", "/usr/lib/wsl/drivers",
++                          "--ro-bind", "/usr/lib/wsl/lib/libdxcore.so", "/usr/lib/wsl/lib/libdxcore.so",
++                          "--ro-bind", "/usr/lib/wsl/lib/libd3d12.so", "/usr/lib/wsl/lib/libd3d12.so",
++                          "--ro-bind", "/usr/lib/wsl/lib/libd3d12core.so", "/usr/lib/wsl/lib/libd3d12core.so",
++                          "--remount-ro", "/usr/lib", NULL);
++  return TRUE;
++}
++
+ gboolean
+ flatpak_run_add_extension_args (FlatpakBwrap      *bwrap,
+                                 GKeyFile          *metakey,
+                                 FlatpakDecomposed *ref,
++                                int                wsl_usr_fd,
+                                 gboolean           use_ld_so_cache,
+                                 const char        *target_path,
+                                 char             **extensions_out,
+@@ -148,6 +200,25 @@
+   g_return_val_if_fail (target_path != NULL, FALSE);
+ 
+   extensions = flatpak_list_extensions (metakey, arch, branch);
++
++  /* The device permission applies to both the WSL driver and its host inputs. */
++  for (GList *link = extensions, *next; link != NULL; link = next)
++    {
++      FlatpakExtension *ext = link->data;
++      next = link->next;
++      if (!g_str_equal (ext->installed_id, "org.freedesktop.Platform.GL.wsl"))
++        continue;
++      if (wsl_usr_fd < 0)
++        {
++          extensions = g_list_delete_link (extensions, link);
++          flatpak_extension_free (ext);
++        }
++      else if (!add_wsl_graphics_mounts (bwrap, wsl_usr_fd, cancellable, error))
++        {
++          g_list_free_full (extensions, (GDestroyNotify) flatpak_extension_free);
++          return FALSE;
++        }
++    }
+ 
+   /* First we apply all the bindings, they are sorted alphabetically in order for parent directory
+      to be mounted before child directories */
+@@ -517,6 +588,7 @@
+           int i;
+           static const char * const dri_devices[] = {
+             "/dev/dri",
++            "/dev/dxg",
+             "/dev/udmabuf",
+             /* mali */
+             "/dev/mali",
+@@ -3734,13 +3806,14 @@
+     }
+ 
+   if (metakey != NULL &&
+-      !flatpak_run_add_extension_args (bwrap, metakey, app_ref,
++      !flatpak_run_add_extension_args (bwrap, metakey, app_ref, -1,
+                                        use_ld_so_cache, original_app_target_path,
+                                        &app_extensions, &app_ld_path,
+                                        cancellable, error))
+     return FALSE;
+ 
+   if (!flatpak_run_add_extension_args (bwrap, runtime_metakey, runtime_ref,
++                                       (devices & (FLATPAK_CONTEXT_DEVICE_DRI | FLATPAK_CONTEXT_DEVICE_ALL)) ? runtime_fd : -1,
+                                        use_ld_so_cache, original_runtime_target_path,
+                                        &runtime_extensions, &runtime_ld_path,
+                                        cancellable, error))
+--- a/common/flatpak-run-private.h
++++ b/common/flatpak-run-private.h
+@@ -45,6 +45,7 @@
+ gboolean flatpak_run_add_extension_args   (FlatpakBwrap       *bwrap,
+                                            GKeyFile           *metakey,
+                                            FlatpakDecomposed  *ref,
++                                           int                 wsl_usr_fd,
+                                            gboolean            use_ld_so_cache,
+                                            const char         *target_path,
+                                            char              **extensions_out,
+--- a/common/flatpak-utils.c
++++ b/common/flatpak-utils.c
+@@ -541,6 +541,10 @@
+               g_ptr_array_add (array, g_strconcat ("nvidia-", nvidia_version, NULL));
+             }
+ 
++          if (g_file_test ("/dev/dxg", G_FILE_TEST_EXISTS) &&
++              g_file_test ("/usr/lib/wsl/lib/libd3d12.so", G_FILE_TEST_IS_REGULAR))
++            g_ptr_array_add (array, (char *) "wsl");
++
+           g_ptr_array_add (array, (char *) "default");
+           g_ptr_array_add (array, (char *) "host");
+ 
+--- a/app/flatpak-builtins-build.c
++++ b/app/flatpak-builtins-build.c
+@@ -585,14 +585,16 @@
+       g_autoptr(FlatpakDecomposed) fake_ref =
+         flatpak_decomposed_new_from_parts (FLATPAK_KINDS_APP, id, arch, "nobranch", NULL);
+       if (fake_ref != NULL &&
+-          !flatpak_run_add_extension_args (bwrap, metakey, fake_ref, FALSE, "/app",
++          !flatpak_run_add_extension_args (bwrap, metakey, fake_ref, -1, FALSE, "/app",
+                                            &app_extensions, &app_ld_path,
+                                            cancellable, error))
+         return FALSE;
+     }
+ 
+   if (!custom_usr &&
+-      !flatpak_run_add_extension_args (bwrap, runtime_metakey, runtime_ref, FALSE, "/usr",
++      !flatpak_run_add_extension_args (bwrap, runtime_metakey, runtime_ref,
++                                       (devices & (FLATPAK_CONTEXT_DEVICE_DRI | FLATPAK_CONTEXT_DEVICE_ALL)) ? usr_fd : -1,
++                                       FALSE, "/usr",
+                                        &runtime_extensions, &runtime_ld_path,
+                                        cancellable, error))
+     return FALSE;

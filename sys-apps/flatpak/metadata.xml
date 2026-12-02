@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<use>
+		<flag name="X">Enable X11 authentication support for sandboxed applications</flag>
+		<flag name="wsl">Include the WSL GPU in the dri permission and enable
+			the optional WSL OpenGL extension on compatible systems</flag>
+	</use>
+	<upstream>
+		<remote-id type="github">flatpak/flatpak</remote-id>
+	</upstream>
+</pkgmetadata>

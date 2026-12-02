@@ -111,6 +111,23 @@ Desktop Syncing Client for Nextcloud
 - `test` — Build and run the upstream test suite.
 - `webengine` — Enable old Flow1 login using dev-qt/qtwebengine
 
+### `sys-apps/flatpak`
+
+Linux application sandboxing and distribution framework
+
+**Versions:** `1.18.4-r1` (`amd64`, `arm`, `arm64`, `x86`, `~loong`, `~ppc64`, `~riscv`)
+
+**USE flags**
+
+- `doc`
+- `introspection`
+- `policykit`
+- `seccomp`
+- `systemd`
+- `test` — Build and run the upstream test suite.
+- `wsl` — Include the WSL GPU in the dri permission and enable the optional WSL OpenGL extension on compatible systems
+- `X` — Enable X11 authentication support for sandboxed applications
+
 ### `sys-kernel/wsl2-kernel`
 
 Microsoft's WSL 2 kernel and matching modules image, with optional deployment to Windows through WSL_KERNEL_DIR in make.conf.
