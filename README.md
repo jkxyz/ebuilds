@@ -71,6 +71,14 @@ The static iA Writer Mono S family from Information Architects' iA Writer, a mon
 
 **USE flags:** none
 
+### `media-libs/flatpak-wsl-graphics`
+
+Mesa's D3D12 OpenGL driver packaged as an externally installed Flatpak graphics extension for WSL on amd64.
+
+**Versions:** `26.2.7` (`~amd64`)
+
+**USE flags:** none
+
 ### `net-misc/dropbox`
 
 The official proprietary Dropbox desktop client for synchronizing files with the Dropbox service. Dropbox supports Linux on amd64 only.
