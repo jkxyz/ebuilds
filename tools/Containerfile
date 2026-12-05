@@ -4,7 +4,7 @@
 # The pinned stage3 already includes Portage's verified-rsync runtime and Gentoo release keys.
 FROM docker.io/gentoo/portage:latest@sha256:700990b713e1be5ac2e0fb67e9fa55b8155eaa42646e0d14601dbdf07021984d AS portage
 
-FROM docker.io/gentoo/stage3:latest@sha256:a6f214e5598d63f241309da1b0cacbb3b0ff9cebdecda77e9fb61d055a57f908
+FROM docker.io/gentoo/stage3:latest@sha256:249a0bdf2864e99957855ef84d96671bfc66dcc30de0f338164bff7a86a2ad52
 
 LABEL org.opencontainers.image.source="https://github.com/jkxyz/ebuilds"
 
