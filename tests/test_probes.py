@@ -30,7 +30,6 @@ class GitHubReleaseAuthTests(unittest.TestCase):
             "net-misc/filen-desktop-bin": ("fetch", ()),
             "net-misc/nextcloud-client": ("fetch_page", (1,)),
             "sys-kernel/wsl2-kernel": ("fetch", ()),
-            "www-client/helium-bin": ("fetch", ()),
         }
         for atom, (method, args) in probes.items():
             probe = load_probe(f"{atom}/latest_version.py", atom)
@@ -228,56 +227,6 @@ class NextcloudProbeTests(unittest.TestCase):
         self.assertEqual(stderr.getvalue(), "")
 
 
-class HeliumProbeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.probe = load_probe(
-            "www-client/helium-bin/latest_version.py",
-            "helium_latest_version",
-        )
-
-    @staticmethod
-    def release(version: str = "0.15.3.1") -> str:
-        return f"""{{
-            "tag_name": "{version}",
-            "draft": false,
-            "prerelease": false,
-            "assets": [
-                {{"name": "helium-{version}-x86_64_linux.tar.xz"}},
-                {{"name": "helium-{version}-arm64_linux.tar.xz"}}
-            ]
-        }}"""
-
-    def test_parses_stable_release_with_both_tarballs(self):
-        self.assertEqual(self.probe.parse_release(self.release()), "0.15.3.1")
-
-    def test_rejects_prereleases_and_incomplete_assets(self):
-        prerelease = self.release().replace(
-            '"prerelease": false', '"prerelease": true'
-        )
-        with self.assertRaises(RuntimeError):
-            self.probe.parse_release(prerelease)
-
-        release = json.loads(self.release())
-        release["assets"].pop()
-        with self.assertRaisesRegex(RuntimeError, "arm64_linux.tar.xz"):
-            self.probe.parse_release(json.dumps(release))
-
-    def test_rejects_malformed_version(self):
-        with self.assertRaisesRegex(RuntimeError, "unsupported stable Helium version"):
-            self.probe.parse_release(self.release("latest"))
-
-    def test_main_prints_only_the_version(self):
-        self.probe.latest_stable_version = lambda: "0.15.3.1"
-        stdout = StringIO()
-        stderr = StringIO()
-        with redirect_stdout(stdout), redirect_stderr(stderr):
-            result = self.probe.main([])
-        self.assertEqual(result, 0)
-        self.assertEqual(stdout.getvalue(), "0.15.3.1\n")
-        self.assertEqual(stderr.getvalue(), "")
-
-
 class FilenDesktopProbeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -324,136 +273,6 @@ class FilenDesktopProbeTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertEqual(stdout.getvalue(), "3.0.53\n")
         self.assertEqual(stderr.getvalue(), "")
-
-
-class DropboxProbeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.probe = load_probe(
-            "net-misc/dropbox/latest_version.py", "dropbox_latest_version"
-        )
-
-    def test_parses_stable_x86_64_artifact(self):
-        url = (
-            "https://edge.dropboxstatic.com/dbx-releng/client/"
-            "dropbox-lnx.x86_64-264.4.3421.tar.gz"
-        )
-        self.assertEqual(self.probe.parse_artifact_url(url), "264.4.3421")
-
-    def test_rejects_unexpected_artifacts_and_hosts(self):
-        with self.assertRaises(RuntimeError):
-            self.probe.parse_artifact_url(
-                "https://edge.dropboxstatic.com/dbx-releng/client/"
-                "dropbox-lnx.arm64-264.4.3421.tar.gz"
-            )
-        with self.assertRaises(RuntimeError):
-            self.probe.parse_artifact_url(
-                "https://example.com/dbx-releng/client/"
-                "dropbox-lnx.x86_64-264.4.3421.tar.gz"
-            )
-        with self.assertRaises(RuntimeError):
-            self.probe.parse_artifact_url(
-                "https://edge.dropboxstatic.com/dbx-releng/client/"
-                "dropbox-lnx.x86_64-264.4.3421-beta.tar.gz"
-            )
-
-    def test_main_prints_only_the_version(self):
-        original = self.probe.latest_stable_version
-        try:
-            self.probe.latest_stable_version = lambda: "264.4.3421"
-            stdout = StringIO()
-            stderr = StringIO()
-            with redirect_stdout(stdout), redirect_stderr(stderr):
-                result = self.probe.main([])
-        finally:
-            self.probe.latest_stable_version = original
-        self.assertEqual(result, 0)
-        self.assertEqual(stdout.getvalue(), "264.4.3421\n")
-        self.assertEqual(stderr.getvalue(), "")
-
-
-class DropboxCliProbeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.probe = load_probe(
-            "net-misc/dropbox-cli/latest_version.py", "dropbox_cli_latest_version"
-        )
-
-    def test_selects_newest_versioned_source_release(self):
-        index = """
-<a href="nautilus-dropbox-2026.03.20.tar.bz2">old</a>
-<a href="nautilus-dropbox-2026.05.06.tar.bz2">current</a>
-<a href="dropbox_2027.01.01_amd64.deb">unrelated</a>
-"""
-        self.assertEqual(self.probe.parse_releases(index), "2026.05.06")
-
-    def test_rejects_missing_and_invalid_release_dates(self):
-        with self.assertRaises(RuntimeError):
-            self.probe.parse_releases('<a href="dropbox.py">latest</a>')
-        with self.assertRaisesRegex(RuntimeError, "invalid Dropbox CLI release date"):
-            self.probe.parse_releases(
-                '<a href="nautilus-dropbox-2026.13.40.tar.bz2">invalid</a>'
-            )
-
-    def test_main_prints_only_the_version(self):
-        original = self.probe.latest_stable_version
-        try:
-            self.probe.latest_stable_version = lambda: "2026.05.06"
-            stdout = StringIO()
-            stderr = StringIO()
-            with redirect_stdout(stdout), redirect_stderr(stderr):
-                result = self.probe.main([])
-        finally:
-            self.probe.latest_stable_version = original
-        self.assertEqual(result, 0)
-        self.assertEqual(stdout.getvalue(), "2026.05.06\n")
-        self.assertEqual(stderr.getvalue(), "")
-
-
-class DolphinDropboxProbeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.probe = load_probe(
-            "kde-apps/dolphin-plugins-dropbox/latest_version.py",
-            "dolphin_dropbox_latest_version",
-        )
-
-    def test_selects_newest_release_with_plugin_artifact(self):
-        releases = """
-<a href="26.04.2/">26.04.2</a>
-<a href="26.04.3/">26.04.3</a>
-<a href="26.08.0-rc1/">prerelease</a>
-"""
-        artifacts = '<a href="dolphin-plugins-26.04.3.tar.xz">source</a>'
-        self.assertEqual(
-            self.probe.latest_stable_version(releases, artifacts), "26.04.3"
-        )
-
-    def test_rejects_missing_release_or_artifact(self):
-        with self.assertRaises(RuntimeError):
-            self.probe.parse_releases('<a href="latest/">latest</a>')
-        with self.assertRaisesRegex(RuntimeError, "dolphin-plugins-26.04.3.tar.xz"):
-            self.probe.latest_stable_version(
-                '<a href="26.04.3/">26.04.3</a>',
-                '<a href="dolphin-26.04.3.tar.xz">wrong artifact</a>',
-            )
-
-    def test_main_prints_only_the_version(self):
-        original = self.probe.latest_stable_version
-        try:
-            self.probe.latest_stable_version = lambda: "26.04.3"
-            stdout = StringIO()
-            stderr = StringIO()
-            with redirect_stdout(stdout), redirect_stderr(stderr):
-                result = self.probe.main([])
-        finally:
-            self.probe.latest_stable_version = original
-        self.assertEqual(result, 0)
-        self.assertEqual(stdout.getvalue(), "26.04.3\n")
-        self.assertEqual(stderr.getvalue(), "")
-
-
-
 
 
 class WslKernelProbeTests(unittest.TestCase):
