@@ -1,6 +1,6 @@
 # jkxyz/ebuilds
 
-A small [Gentoo](https://www.gentoo.org/) Portage overlay maintained by [jkxyz](https://github.com/jkxyz). It packages Ghostel for Emacs, the 1Password, ChatGPT, Dropbox, Filen, and Nextcloud desktop clients, their related command-line or desktop integrations, the Helium browser, the iA Writer Mono typeface, and Microsoft's WSL 2 kernel.
+A small [Gentoo](https://www.gentoo.org/) Portage overlay maintained by [jkxyz](https://github.com/jkxyz). It packages Ghostel for Emacs, the 1Password, ChatGPT, Filen, and Nextcloud desktop clients, their related command-line or desktop integrations, the iA Writer Mono typeface, and Microsoft's WSL 2 kernel.
 
 ## Packages
 
@@ -55,38 +55,11 @@ ChatGPT is OpenAI's desktop application for Chat, Work, and Codex. It can work w
 
 **USE flags:** none
 
-### `kde-apps/dolphin-plugins-dropbox`
-
-The Dropbox version-control plugin from KDE's Dolphin Plugins release. It adds Dropbox file status overlays and context actions to Dolphin.
-
-**Versions:** `26.12.0` (`~amd64`)
-
-**USE flags:** none
-
 ### `media-fonts/ia-writer-mono`
 
 The static iA Writer Mono S family from Information Architects' iA Writer, a monospaced typeface based on IBM Plex Mono.
 
 **Versions:** `2.000` (`~amd64`, `~arm64`)
-
-**USE flags:** none
-
-### `net-misc/dropbox`
-
-The official proprietary Dropbox desktop client for synchronizing files with the Dropbox service. Dropbox supports Linux on amd64 only.
-
-**Versions:** `283.3.6184` (`~amd64`)
-
-**USE flags**
-
-- `selinux` — Install the corresponding SELinux policy.
-- `X` — Install desktop icons and AppIndicator integration.
-
-### `net-misc/dropbox-cli`
-
-The GPL-licensed command-line frontend from nautilus-dropbox, configured to control the system copy installed by net-misc/dropbox.
-
-**Versions:** `2026.09.28` (`~amd64`)
 
 **USE flags:** none
 
@@ -121,17 +94,6 @@ Microsoft's WSL 2 kernel and matching modules image, with optional deployment to
 
 - `debug`
 
-### `www-client/helium-bin`
-
-Helium is a privacy-focused Chromium-based web browser with integrated content blocking and a minimal user interface.
-
-**Versions:** `0.23.1.1` (`~amd64`, `~arm64`)
-
-**USE flags**
-
-- `qt6` — Enable the bundled Qt 6 theme integration shim.
-- `selinux` — Install the corresponding SELinux policy.
-
 <!-- END GENERATED PACKAGE CATALOGUE -->
 
 ## Installation
@@ -161,10 +123,7 @@ emerge --ask app-misc/chatgpt-bin
 app-admin/1password-bin all-rights-reserved
 app-admin/op-cli-bin all-rights-reserved
 app-misc/chatgpt-bin all-rights-reserved
-net-misc/dropbox dropbox
 ```
-
-Install `kde-apps/dolphin-plugins-dropbox` to pull in the Dropbox client and CLI together with Dolphin integration. The CLI is available as both `dropbox-cli` and the upstream-compatible `dropbox` command.
 
 For `sys-kernel/wsl2-kernel`, see the [local testing and Windows deployment instructions](sys-kernel/wsl2-kernel/files/README.md). Set `WSL_KERNEL_DIR` in `make.conf` to optionally copy the kernel and modules image to versioned files on Windows. Add `WSL_AUTO_UPDATE_CONFIG=true` to back up `.wslconfig` and update its kernel paths automatically. The update workflow tracks Microsoft's latest stable WSL kernel release.
 
@@ -211,13 +170,12 @@ Keep an older stable ebuild until its replacement is stable on every architectur
 - `net-misc/nextcloud-client` is based on [Gentoo's official 33.0.5 ebuild](https://gitweb.gentoo.org/repo/gentoo.git/tree/net-misc/nextcloud-client/nextcloud-client-33.0.5.ebuild).
 - `app-admin/1password-bin` is based on [jaredallard/overlay](https://github.com/jaredallard/overlay).
 - `app-admin/op-cli-bin` follows [Gentoo's historical ebuild](https://github.com/gentoo/gentoo/blob/master/app-admin/op-cli-bin/op-cli-bin-2.23.0.ebuild) and uses 1Password's official release artifacts.
-- `app-misc/chatgpt-bin` and `www-client/helium-bin` use their upstream architecture-specific Linux packages.
+- `app-misc/chatgpt-bin` uses its upstream architecture-specific Linux packages.
 - `net-misc/filen-desktop-bin` uses Filen's upstream architecture-specific Debian packages.
-- `net-misc/dropbox` follows Gentoo's official binary-daemon packaging while using Dropbox's stable Linux download redirect for update discovery. `net-misc/dropbox-cli` is generated from Dropbox's versioned nautilus-dropbox source release, and `kde-apps/dolphin-plugins-dropbox` follows Gentoo's split KDE Gear package.
 - `media-fonts/ia-writer-mono` installs the static fonts from a pinned commit of Information Architects' [iA-Fonts](https://github.com/iaolo/iA-Fonts) repository, which publishes no releases.
 
-This is an unofficial community overlay and is not affiliated with or endorsed by OpenAI, Dropbox, Filen, Helium, Nextcloud, 1Password, Information Architects, KDE, or the Gentoo project.
+This is an unofficial community overlay and is not affiliated with or endorsed by OpenAI, Filen, Nextcloud, 1Password, Information Architects, KDE, or the Gentoo project.
 
 ## License
 
-The overlay's own files are licensed under the [GNU General Public License v2.0](LICENSE). This does not change the upstream licenses of packaged software; ChatGPT, Dropbox, and 1Password remain proprietary software.
+The overlay's own files are licensed under the [GNU General Public License v2.0](LICENSE). This does not change the upstream licenses of packaged software. ChatGPT and 1Password remain proprietary software.
